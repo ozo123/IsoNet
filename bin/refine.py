@@ -160,6 +160,15 @@ def run_whole(args):
     args.cube_size = md._data[0].rlnCubeSize
     args.predict_cropsize = args.crop_size
     args.residual = True
+    args.moe_mode = (args.moe_mode or "none").lower().replace("-", "_")
+    if args.moe_mode not in ["none", "unet", "moe", "standard", "standard_moe",
+                             "hydra", "hydra_moe", "reverse", "reverse_moe",
+                             "expert_choice"]:
+        raise ValueError("Unknown moe_mode: {}".format(args.moe_mode))
+    if args.moe_num_experts < 1:
+        raise ValueError("moe_num_experts must be positive")
+    if args.moe_top_k < 1 or args.moe_top_k > args.moe_num_experts:
+        raise ValueError("moe_top_k must be in [1, moe_num_experts]")
     #*******calculate parameters********
     if args.gpuID is None:
         args.gpuID = '0,1,2,3'
