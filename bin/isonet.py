@@ -343,6 +343,15 @@ class ISONET:
         filter_base: int = None,
         batch_normalization: bool = True,
         normalize_percentile: bool = True,
+        moe_mode: str = "none",
+        moe_num_experts: int = 4,
+        moe_top_k: int = 2,
+        moe_hidden_multiplier: float = 2.0,
+        moe_aux_loss_weight: float = 0.01,
+        reverse_capacity_factor: float = 1.0,
+        reverse_min_capacity: int = 4,
+        hydra_noise_std: float = 1.0,
+        hydra_gate_temperature: float = 1.0,
 
     ):
         """
@@ -382,6 +391,18 @@ class ISONET:
         :param batch_normalization: (True) Use Batch Normalization layer
         :param pool: (False) Use pooling layer instead of stride convolution layer.
         :param normalize_percentile: (True) Normalize the 5 percent and 95 percent pixel intensity to 0 and 1 respectively. If this is set to False, normalize the input to 0 mean and 1 standard dievation.
+
+        ************************Mixture-of-experts settings************************
+
+        :param moe_mode: ("none") Network variant: "none", "moe", "hydra", or "reverse_moe".
+        :param moe_num_experts: (4) Number of experts or Hydra reconstruction heads.
+        :param moe_top_k: (2) Experts selected by each token in standard MoE mode.
+        :param moe_hidden_multiplier: (2.0) Expert hidden width relative to bottleneck channels.
+        :param moe_aux_loss_weight: (0.01) Router balancing or coverage loss weight.
+        :param reverse_capacity_factor: (1.0) Token capacity assigned to each expert in reverse MoE.
+        :param reverse_min_capacity: (4) Minimum tokens selected by each reverse-MoE expert.
+        :param hydra_noise_std: (1.0) Observation noise used by Hydra mixture likelihood.
+        :param hydra_gate_temperature: (1.0) Softmax temperature for Hydra class probabilities.
         """
         from IsoNet.bin.refine import run
         d = locals()

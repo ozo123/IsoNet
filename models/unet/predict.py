@@ -10,15 +10,22 @@ import os
 from IsoNet.util.toTile import reform3D
 from tqdm import tqdm
 import sys
+from IsoNet.models.moe import collapse_hydra_prediction, is_hydra_model
+
+
+def _prediction_volume(model, prediction):
+    if is_hydra_model(model):
+        return collapse_hydra_prediction(prediction)
+    return prediction
 
 def predict(settings):    
     # model = load_model('{}/model_iter{:0>2d}.h5'.format(settings.result_dir,settings.iter_count+1))
     strategy = tf.distribute.MirroredStrategy()
     if settings.ngpus >1:
         with strategy.scope():
-            model = load_model('{}/model_iter{:0>2d}.h5'.format(settings.result_dir,settings.iter_count-1))
+            model = load_model('{}/model_iter{:0>2d}.h5'.format(settings.result_dir,settings.iter_count-1), compile=False)
     else:
-        model = load_model('{}/model_iter{:0>2d}.h5'.format(settings.result_dir,settings.iter_count-1))
+        model = load_model('{}/model_iter{:0>2d}.h5'.format(settings.result_dir,settings.iter_count-1), compile=False)
     N = settings.predict_batch_size 
     num_batches = len(settings.mrc_list)
     if num_batches%N == 0:
@@ -44,6 +51,7 @@ def predict(settings):
             data.append(real_data)
             data = np.array(data)
             predicted=model.predict(data[:,:,:,:,np.newaxis], batch_size= settings.predict_batch_size,verbose=0)
+            predicted = _prediction_volume(model, predicted)
             predicted = predicted.reshape(predicted.shape[0:-1])
             for j,outData in enumerate(predicted):
                 count = i + j - N + 1
@@ -65,9 +73,9 @@ def predict_one(args,one_tomo,output_file=None):
     if args.ngpus >1:
         strategy = tf.distribute.MirroredStrategy()
         with strategy.scope():
-            model = tf.keras.models.load_model(args.model)
+            model = tf.keras.models.load_model(args.model, compile=False)
     else:
-        model = tf.keras.models.load_model(args.model)
+        model = tf.keras.models.load_model(args.model, compile=False)
 
     logging.info("Loaded model from disk")
     root_name = one_tomo.split('/')[-1].split('.')[0]
@@ -108,7 +116,9 @@ def predict_one(args,one_tomo,output_file=None):
         in_data = data[i*N:(i+1)*N]
         # in_data_gen = get_gen_single(in_data,args.batch_size,shuffle=False)
         # in_data_tf = tf.data.Dataset.from_generator(in_data_gen,output_types=tf.float32)
-        outData[i*N:(i+1)*N] = model.predict(in_data,verbose=0).squeeze()
+        predicted = model.predict(in_data,verbose=0)
+        predicted = _prediction_volume(model, predicted)
+        outData[i*N:(i+1)*N] = predicted.squeeze()
     outData = outData[0:num_patches]
 
     #outData=reform_ins.restore_from_cubes_new(outData.reshape(outData.shape[0:-1]), args.cube_size, args.crop_size)

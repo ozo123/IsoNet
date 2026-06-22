@@ -8,7 +8,10 @@ def build_unet(filter_base=32,depth=3,convs_per_depth=3,
                kernel=(3,3,3),
                batch_norm=True,
                dropout=0.0,
-               pool=None):
+               pool=None,
+               bottleneck_adapter=None,
+               output_channels=1,
+               return_features=False):
     resnet = False
     # pool = (2,2,2)
     def _func(inputs):
@@ -48,6 +51,8 @@ def build_unet(filter_base=32,depth=3,convs_per_depth=3,
             layer = Add()([bottle_start,layer])
             layer = activation_my("LeakyReLU")(layer)
 
+        if bottleneck_adapter is not None:
+            layer = bottleneck_adapter(layer)
 
         for n in reversed(range(depth)):
             if pool is not None:
@@ -63,7 +68,9 @@ def build_unet(filter_base=32,depth=3,convs_per_depth=3,
                             padding='same',kernel_initializer="he_uniform")(current_depth_start)
                 layer = Add()([start_conv,layer])
                 layer = activation_my("LeakyReLU")(layer)
-        final = conv_blocks(1, (1,1,1), dropout=None,activation='linear',
+        if return_features:
+            return layer
+        final = conv_blocks(output_channels, (1,1,1), dropout=None,activation='linear',
                                     batch_norm=None,name="fullconv_out")(layer)
         return final
     return _func

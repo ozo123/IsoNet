@@ -4,7 +4,9 @@ global logger
 logger = logging.getLogger('main')
 logger.setLevel(logging.INFO)
 global refine_param, predict_param, extract_param, param_to_check, param_to_set_attr
-refine_param = [ 'normalize_percentile', 'batch_normalization', 'filter_base', 'unet_depth', 'pool', 'kernel', 'convs_per_depth', 'drop_out','noise_dir', 
+refine_param = [ 'normalize_percentile', 'batch_normalization', 'filter_base', 'unet_depth', 'pool', 'kernel', 'convs_per_depth', 'drop_out','noise_dir',
+                'moe_mode', 'moe_num_experts', 'moe_top_k', 'moe_hidden_multiplier', 'moe_aux_loss_weight',
+                'reverse_capacity_factor', 'reverse_min_capacity', 'hydra_noise_std', 'hydra_gate_temperature',
                 'noise_mode', 'noise_pause', 'noise_start_iter','learning_rate', 'noise_level', 'steps_per_epoch', 'batch_size', 'epochs', 'continue_from', 
                 'preprocessing_ncpus', 'result_dir', 'continue_iter', 'log_level', 'pretrained_model', 'data_dir', 'iterations', 'gpuID', 'subtomo_star','cmd',
                 'select_subtomo_number','remove_intermediate']

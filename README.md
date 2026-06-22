@@ -1,7 +1,91 @@
 # Isotropic Reconstruction of Electron Tomograms with Deep Learning
 # IsoNet version 0.2
 [![DOI](https://zenodo.org/badge/222662248.svg)](https://zenodo.org/badge/latestdoi/222662248)
-##
+
+## IsoNet MoE research extensions
+
+This fork adds three mixture-of-experts research frameworks to IsoNet's
+TensorFlow 3-D U-Net for cryo-electron tomography missing-wedge correction.
+The original preprocessing, iterative refinement, residual output, HDF5 model,
+and prediction workflows remain available.
+
+| Mode | Routing direction | Integration |
+| --- | --- | --- |
+| `moe` | token selects top-k experts | Sparse router at the U-Net bottleneck |
+| `hydra` | sample mixes reconstruction heads | K heads with Gaussian mixture likelihood |
+| `reverse_moe` | expert selects top-capacity tokens | Expert-choice router at the U-Net bottleneck |
+
+The Hydra mode adapts the mixture mechanism from
+[Mixture of Neural Fields for Heterogeneous Reconstruction in Cryo-EM
+(NeurIPS 2024)](https://proceedings.neurips.cc/paper_files/paper/2024/hash/6860d98b7ba3f331eaf03f5199c2b0be-Abstract-Conference.html).
+It transfers the multi-reconstructor and mixture-likelihood ideas to IsoNet's
+paired 3-D reconstruction task; it does not reproduce Hydra's full
+single-particle image-formation pipeline.
+
+### Quick start
+
+Standard token-choice MoE:
+
+```bash
+isonet.py refine subtomo.star \
+  --moe_mode moe \
+  --moe_num_experts 4 \
+  --moe_top_k 2
+```
+
+Hydra-style mixture reconstruction:
+
+```bash
+isonet.py refine subtomo.star \
+  --moe_mode hydra \
+  --moe_num_experts 4 \
+  --hydra_noise_std 1.0
+```
+
+Reverse/expert-choice MoE:
+
+```bash
+isonet.py refine subtomo.star \
+  --moe_mode reverse_moe \
+  --moe_num_experts 4 \
+  --reverse_capacity_factor 1.0
+```
+
+Use `--moe_mode none` to run the original IsoNet U-Net.
+
+### Code layout
+
+- `models/moe/layers.py`: standard and reverse MoE routing layers.
+- `models/moe/hydra.py`: Hydra mixture output, likelihood, metrics, and score table.
+- `models/moe/indexed_hydra.py`: paper-faithful stable-sample-ID score-table model.
+- `models/unet/model.py`: shared architecture factory.
+- `examples/`: one-batch smoke tests for all variants.
+
+See [MOE_INTEGRATION.md](MOE_INTEGRATION.md) for architecture details,
+configuration parameters, limitations, and programmatic examples.
+
+### Validation
+
+The framework has been checked on TensorFlow 2.16.2/CPU:
+
+- one forward and training step for all three extensions and the original U-Net;
+- dynamic 3-D input sizes;
+- HDF5 save/load and continued-training recompilation;
+- Hydra posterior-weighted prediction output.
+
+Run the included checks with:
+
+```bash
+python examples/smoke_test_moe.py
+python examples/smoke_test_indexed_hydra.py
+python -m compileall models bin util examples
+```
+
+Full cryo-ET training still requires the original IsoNet dependencies, a
+compatible TensorFlow/CUDA environment, and prepared subtomogram data.
+
+## Original IsoNet documentation
+
 Update on July8 2022
 
 We maintain an IsoNet Google group for discussions or news.

@@ -6,6 +6,25 @@ from IsoNet.models.unet.data_sequence import prepare_dataseq
 from IsoNet.models.unet.model import Unet
 import numpy as np
 from tensorflow.keras.models import load_model
+from IsoNet.models.moe import (
+    HydraMixtureLoss,
+    hydra_mae,
+    hydra_mse,
+    is_hydra_model,
+)
+
+
+def _compile_loaded_model(model, optimizer):
+    if is_hydra_model(model):
+        hydra_output = model.get_layer("hydra_mixture_output")
+        noise_std = getattr(hydra_output, "noise_std", 1.0)
+        model.compile(
+            optimizer=optimizer,
+            loss=HydraMixtureLoss(noise_std=noise_std),
+            metrics=(hydra_mse, hydra_mae),
+        )
+    else:
+        model.compile(optimizer=optimizer, loss='mae', metrics=('mse','mae'))
 
 
 def train3D_continue(outFile,
@@ -31,13 +50,13 @@ def train3D_continue(outFile,
     # test_data = strategy.experimental_distribute_dataset(test_data)
     if n_gpus > 1:
         with strategy.scope():
-            model = load_model( model_file)
+            model = load_model(model_file, compile=False)
             optimizer = Adam(learning_rate = lr)
-            model.compile(optimizer=optimizer, loss='mae', metrics=('mse','mae'))
+            _compile_loaded_model(model, optimizer)
     else:
-        model = load_model( model_file)
+        model = load_model(model_file, compile=False)
         optimizer = Adam(learning_rate = lr)
-        model.compile(optimizer=optimizer, loss='mae', metrics=('mse','mae'))
+        _compile_loaded_model(model, optimizer)
     # model.compile(optimizer=optimizer, loss='mae', metrics=_metrics)
     logging.info("Loaded model from disk")
 
@@ -84,7 +103,16 @@ def prepare_first_model(settings):
             residual = settings.residual,
             last_activation = 'linear',
             loss = 'mae',
-            lr = settings.learning_rate)
+            lr = settings.learning_rate,
+            moe_mode=settings.moe_mode,
+            moe_num_experts=settings.moe_num_experts,
+            moe_top_k=settings.moe_top_k,
+            moe_hidden_multiplier=settings.moe_hidden_multiplier,
+            moe_aux_loss_weight=settings.moe_aux_loss_weight,
+            reverse_capacity_factor=settings.reverse_capacity_factor,
+            reverse_min_capacity=settings.reverse_min_capacity,
+            hydra_noise_std=settings.hydra_noise_std,
+            hydra_gate_temperature=settings.hydra_gate_temperature)
     init_model_name = settings.result_dir+'/model_iter00.h5'
     model.save(init_model_name)
     return settings
